@@ -19,19 +19,19 @@ meshDim=3;  //2 (2D mesh), 3 (3D mesh)
 //***** Geometrical parameters
 // Note: r<RB<R
 R=1.0;   //Pipe radius
-r=0.8;
-RB=0.992;   
+r=0.70;
+RB=0.981;   
 th=PI/4.;  //theta
 lambda=0.4;   //=R_{arc}/R
-Lz=25;   //length in z-dir (axial)
+Lz=4*PI*R;   //length in z-dir (axial)
 //***** Grid Paramaters
-Nc=13;  // no. of nodes (=#elem+1) in azimuthal direction
+Nc=8;  // no. of nodes (=#elem+1) in azimuthal direction
 NB=1;   // no. of elemtns adjacent to the wall
 NM=5;   // no. of nodes (=#elem+1) between the near wall layer and central square part
 // compression ratios over the radial lines of the mesh
 compressRatio_B=0.85;  //ratio of grid compression toward the wall (<1)
-compressRatio_M=0.7;  //compression ratio in the middle layer
-Nz=95;    //no of elements in z-dire (axial)
+compressRatio_M=0.65;  //compression ratio in the middle layer
+Nz=28;    //no of elements in z-dire (axial)
 ///////////////////////////////////////////////////
 
 dx=r*Cos(th);

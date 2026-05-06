@@ -6,19 +6,24 @@
         "output_boundary": true,
         "output_checkpoints": true,
         "checkpoint_control": "simulationtime",
-        "checkpoint_value": 5.0,
+        "checkpoint_value": 100,
         "time": {
-            "end_time": 30.0,
-            "timestep": 2.5e-3
+            "end_time": 150,
+            "timestep": 2.5e-3,
+            "variable_timestep" : true,
+            "max_timestep": 1e-1,
+            "target_cfl": 0.5
+
         },
+        "istream": 100, // Used for data-streaming only
         "numerics": {
             "time_order": 3,
-            "polynomial_order": 3,
+            "polynomial_order": 5, // could be increased, if better statistics are desired
             "dealias": true
         },
         "fluid": {
             "scheme": "pnpn",
-            "Re": 2650.0,
+            "Re": 2650,
             "initial_condition": {
                 "type": "user"
             },
@@ -27,8 +32,8 @@
                 "preconditioner": {
                     "type": "jacobi"
                 },
-                "projection_space_size": 3,
-                "absolute_tolerance": 1e-4,
+                "projection_space_size": 0,
+                "absolute_tolerance": 1e-8,
                 "max_iterations": 800
             },
             "pressure_solver": {
@@ -36,7 +41,7 @@
                 "preconditioner": {
                     "type": "hsmg"
                 },
-                "projection_space_size": 10,
+                "projection_space_size": 0,
                 "absolute_tolerance": 1e-4,
                 "max_iterations": 800
             },
@@ -46,13 +51,31 @@
                 "use_averaged_flow": true
             },
             "output_control": "simulationtime",
-            "output_value": 5.0,
+            "output_value": 5,
             "boundary_conditions": [
                 {
                     "type": "no_slip",
                     "zone_indices": [ 3 ]
                 }
             ]
+	},
+       "simulation_components":
+	[          
+            {
+                "type": "fluid_stats",
+                "output_control": "simulationtime",
+                "output_value": 50, // For example purposes we output relatively often, usually we do larger batches.
+                "start_time": 50, 
+                "compute_control": "tsteps",
+                "compute_value": 50,
+                "avg_direction": "z",
+                "set_of_stats": "full"
+            },
+	    {
+		"type": "lambda2" // stored in the temperature field, check docs for more details on sim_comps
+	    }
+         ]  
         }
-    }
 }
+
+

@@ -1,5 +1,5 @@
-module user
-  use neko
+module user 
+  use neko 
   implicit none
 
 contains
@@ -35,49 +35,108 @@ contains
   end subroutine initial_conditions
 
   function pipe_ic(x, y, z) result(uvw)
-    real(kind=rp) :: x, y, z
-    real(kind=rp) :: uvw(3)
-    real(kind=rp) :: rand, ux, uy, uz, xr, yr, rr, zo
-    real(kind=rp) :: amp_z, freq_z, freq_t, amp_tht, amp_clip, blt
-    real(kind=rp) :: phase_z, arg_tht, amp_sin, pi, th
+    real(kind=rp) :: x, y, z, uvw(3)
+    real(kind=rp) :: pi
+    real(kind=rp) :: llr, llt, llz
+    real(kind=rp) :: r, t, ur, ut ,uz
+    real(kind=rp) :: eps, kt, kz, alpha, beta, ran
 
     pi = 4_rp * atan(1.0_rp)
-    xr = x
-    yr = y
-    rr = xr*xr + yr*yr
-    if (rr .gt. 0.0_rp) rr = sqrt(rr)
-    th = atan2(y,x)
-    zo = 2.0_rp * pi * z / 25.0_rp
+    
+    llr = 1.0_rp
+    llt = pi * 2 * llr
+    llz = 4*pi*llr
 
-    uz = 6.0_rp * (1.0_rp - rr**6.0_rp) / 5.0_rp
+    
 
-    ! Assign a wiggly shear layer near the wall
-    amp_z = 35e-2_rp ! Fraction of 2pi for z-based phase modification
-    freq_z = 5.0_rp ! Number of wiggles in axial- (z-) direction
-    freq_t = 6.0_rp ! Frequency of wiggles in azimuthal-direction
+    ! calculate polar coords
+    r = sqrt(x**2 + y**2)
+    
+    if (r .eq. 0) then
+      t = 0.0
+    else 
+      t = atan2(y, x)
+    end if
 
-    amp_tht = 10.0_rp ! Amplification factor for clipped sine function
-    amp_clip = 4e-1_rp ! Clipped amplitude
 
-    blt = 3.5e-1_rp ! Fraction of boundary layer with momentum deficit
+    uvw(1) = 0
+    uvw(2) = 0
+    uvw(3) = 0
 
-    phase_z = amp_z * (2.0_rp * pi) * sin(freq_z * zo)
+    ! Parabolic laminar inflow
+    ur = 0
+    ut = 0
+    uz = 2.0*(1-r**2)
 
-    arg_tht = freq_t * th + phase_z
-    amp_sin = 5.0_rp * sin(arg_tht)
-    if (amp_sin .gt. amp_clip) amp_sin = amp_clip
-    if (amp_sin .lt. -amp_clip) amp_sin = -amp_clip
+    ! calculate velocity in polar coords
 
-    if (rr .gt. (1-blt)) uz = uz + amp_sin
-    call random_number(rand)
+    ! add large scale perutbation
+    eps = 0.1
+    kz = 3
+    kt = 5
+    alpha = kz * 2*pi/llz
+    beta = kt * 2 * pi /llt
+    uz = uz - eps*alpha*r*(6*r**5-8*r**3+2*r)/(alpha**2*r**2+beta**2)*sin(alpha*z+beta*t)
+    ur = ur + eps*(r**5-2*r**3+r)*cos(alpha*z+beta*t)
+    ut = ut - eps*beta*(6*r**5-8*r**3+2*r)/(alpha**2*r**2+beta**2)*sin(alpha*z+beta*t)
+    eps = 0.05
+    uz = uz - eps*beta*(r**2-1)**2 * sin(alpha*z+beta*t+2)
+    ut = ut + eps*alpha*r*(r**2-1)**2 *sin(alpha*z+beta*t+2)
 
-    ux = 5e-2_rp * rand * rand
-    uy = 1e-1_rp * rand * rand * rand
-    uz = uz + 1e-2_rp * rand
+    eps = 0.1
+    kz = 4
+    kt = -3
+    alpha = kz * 2*PI/llz
+    beta = kt * 2*PI/llt
+    uz = uz - eps*alpha*r*(6*r**5-8*r**3+2*r)/(alpha**2*r**2+beta**2)*sin(alpha*z+beta*t)
+    ur = ur + eps*(r**5-2*r**3+r)*cos(alpha*z+beta*t)
+    ut = ut - eps*beta*(6*r**5-8*r**3+2*r)/(alpha**2*r**2+beta**2)*sin(alpha*z+beta*t)
+    eps = 0.05
+    uz = uz - eps*beta*(r**2-1)**2 * sin(alpha*z+beta*t+2)
+    ut = ut + eps*alpha*r*(r**2-1)**2 *sin(alpha*z+beta*t+2)
 
-    uvw(1) = ux
-    uvw(2) = uy
+    
+    ! eps = 0.1
+    ! kz = 4
+    ! kt = -3
+    ! alpha = kz * 2*PI/llz
+    ! beta = kz * 2*PI/llt
+    ! uz = uz - eps*alpha*(r**2-1)*(5*r**2+4*r-1)/(alpha**2+beta**2)*sin(alpha*z+beta*t+3)
+    ! ur = ur + eps*(1+r)*(r**2-1)**2*cos(alpha*z+beta*t+3) 
+    ! ut = ut - eps*beta* (r**2-1)*(5*r**2+4*r-1)/(alpha**2+beta**2)*sin(alpha*z+beta*t+3)
+
+    ! kz = 4
+    ! kt = -3
+    ! alpha = kz * 2*pi/llz
+    ! beta = kt * 2 * pi /llt
+    ! uz = uz - eps*alpha*r*(6*r**5-8*r**3+2*r)/(alpha**2*r**2+beta**2)*sin(alpha*z+beta*t)
+    ! ur = ur + eps*(r**5-2*r**3+r)*cos(alpha*z+beta*t)*r
+    ! ut = ut - eps*beta*(6*r**5-8*r**3+2*r)/(alpha**2*r**2+beta**2)*sin(alpha*z+beta*t)
+
+
+    ! add small scale perturbation
+    eps = 0.05
+    kz = 17
+    kt = 13
+    alpha = kz * 2*pi/llz
+    beta = kt*2*pi/llt
+    uz = uz - eps*alpha*r*(6*r**5-8*r**3+2*r)/(alpha**2*r**2+beta**2)*sin(alpha*z+beta*t+1)
+    ur = ur + eps*(r**5-2*r**3+r)*cos(alpha*z+beta*t+1)
+    ut = ut - eps*beta*(6*r**5-8*r**3+2*r)/(alpha**2*r**2+beta**2)*sin(alpha*z+beta*t+1)
+
+    kz = 11
+    kt = -19
+    alpha = kz * 2*pi/llz
+    beta = kt*2*pi/llt
+    uz = uz - eps*alpha*r*(6*r**5-8*r**3+2*r)/(alpha**2*r**2+beta**2)*sin(alpha*z+beta*t+1)
+    ur = ur + eps*(r**5-2*r**3+r)*cos(alpha*z+beta*t+1)
+    ut = ut - eps*beta*(6*r**5-8*r**3+2*r)/(alpha**2*r**2+beta**2)*sin(alpha*z+beta*t+1)  
+    
+    ! convert polar to cartesian coords
+    uvw(1) = ur*cos(t) - ut*sin(t)
+    uvw(2) = ur * sin(t) + ut*cos(t)
     uvw(3) = uz
 
   end function pipe_ic
+
 end module user
