@@ -1,5 +1,6 @@
 ! Martin Karp 13/3-2023
 ! updated initial condition Philipp Schlatter 09/07/2024
+! updated initial condition Marlene Ziegler 07/05/2026
 module user
   use neko
   implicit none
@@ -19,41 +20,37 @@ contains
   ! New mesh can easily be genreated with genmeshbox
   ! OBS refinement is not smooth and the constant values are a bit ad hoc.
   ! Stats converge close to reference DNS
+  
   subroutine user_mesh_scale(msh, time)
     type(mesh_t), intent(inout) :: msh
     type(time_state_t), intent(in) :: time
+
     integer :: i, p, nvert
+    real(kind=rp) :: y
+    integer :: el_in_y
+    integer :: ymax
+    real(kind=rp) :: y_shift
+    real(kind=rp) :: gamma
+    
+    
+    ! mesh for Schlatter and Orlu, JFM, 2010 can be generated using: 
+    !                   genmeshbox 0.0 1950.0 0.0 65.0 0.0 78.0 1152 64 112 .false. .false. .true.
+    ymax = 1 
+    el_in_y = 21 
 
-    real(kind=rp) :: d, y, viscous_layer, visc_el_h, el_h
-    real(kind=rp) :: center_el_h, dist_from_wall
-    integer :: el_in_visc_lay, el_in_y
-    real(kind=rp) :: llx, llz
-
-    ! target mesh size
-    llx = 4.*pi
-    llz = 4./3.*pi
-
-    ! rescale mesh
-    el_in_y = 18
-    el_in_visc_lay = 2
-    viscous_layer = 0.0888889
-    el_h = 2.0_rp/el_in_y
-    visc_el_h = viscous_layer/el_in_visc_lay
-    center_el_h = (1.0_rp-viscous_layer)/(el_in_y/2-el_in_visc_lay)
-
+    ! manually adjusted parameters for the stretching function
+    y_shift = 0   ! -1 means half channel. can use -.5 < values < -1 if want finer grid on top boundary. gamma=-.5 becomes channel.
+    gamma = 1.9_rp    ! Diese Parameter gelten nur für halbe Channelhöhe, wie anpassen für ganze Channelhöhe?
+  
+    ! tanh stretching 
     nvert = size(msh%points)
     do i = 1, nvert
-       msh%points(i)%x(1) = llx/4.*msh%points(i)%x(1)
-       y = msh%points(i)%x(2)
-       if ((1-abs(y)) .le. (el_in_visc_lay*el_h)) then
-          dist_from_wall = (1-abs(y))/el_h*visc_el_h
-       else
-          dist_from_wall = viscous_layer + (1-abs(y)- &
-               el_in_visc_lay*el_h)/el_h*center_el_h
-       end if
-       if (y .gt. 0) msh%points(i)%x(2) = 1.0_rp - dist_from_wall
-       if (y .lt. 0) msh%points(i)%x(2) = -1.0_rp + dist_from_wall
-       msh%points(i)%x(3) = 2./3.*llz*msh%points(i)%x(3)
+       y = msh%points(i)%x(2) 
+       y = y / ymax + y_shift
+       y = ymax * &
+        (tanh(gamma*y)-tanh(gamma*y_shift)) / &
+        (tanh(gamma*(1+y_shift))-tanh(gamma*y_shift))
+       msh%points(i)%x(2) = y
     end do
 
   end subroutine user_mesh_scale
@@ -71,21 +68,28 @@ contains
        v => fields%get("v")
        w => fields%get("w")
 
-       do i = 1, u%size()
-          x = u%dof%x(i,1,1,1)
-          y = u%dof%y(i,1,1,1)
+       do i = 1, u%size() 
+          x = u%dof%x(i,1,1,1) 
+          y = u%dof%y(i,1,1,1) 
           z = u%dof%z(i,1,1,1)
 
-          uvw = channel_ic(x, y, z)
+          if (abs(y - 1.0_rp) < 1e-10_rp .or. abs(y + 1.0_rp) < 1.0e-10_rp ) then
+            u%x(i,1,1,1) = 0 
+            v%x(i,1,1,1) = 0
+            w%x(i,1,1,1) = 0
 
-          u%x(i,1,1,1) = uvw(1)
-          v%x(i,1,1,1) = uvw(2)
-          w%x(i,1,1,1) = uvw(3)
+          else 
+            uvw = channel_ic(x, y, z) 
+
+            u%x(i,1,1,1) = uvw(1) 
+            v%x(i,1,1,1) = uvw(2)
+            w%x(i,1,1,1) = uvw(3)
+          
+          end if
        end do
     end if
   end subroutine initial_conditions
 
-  ! Kind of brute force with rather large initial disturbances
   function channel_ic(x, y, z) result(uvw)
     real(kind=rp) :: x, y, z
     real(kind=rp) :: uvw(3)
@@ -106,13 +110,13 @@ contains
     if (y .lt. 0) yp = (1+y)*Re_tau
 
     ! Reichardt function
-    ux = 1/k*log(1.0+k*yp) + (C - (1.0/k)*log(k)) * &
-         (1.0 - exp(-yp/11.0) - yp/11*exp(-yp/3.0))
-    ux = ux * Re_tau/Re_b
+    ! ux = 1/k*log(1.0+k*yp) + (C - (1.0/k)*log(k)) * &
+    !     (1.0 - exp(-yp/11.0) - yp/11*exp(-yp/3.0))
+    ! ux = ux * Re_tau/Re_b
 
     ! actually, sometimes one may not use the turbulent profile, but
     ! rather the parabolic lamianr one
-    ! ux = 1.5*(1-y**2)
+    ux = 1.5*(1-y**2)
 
     ! add perturbations to trigger turbulence
     ! base flow
@@ -120,31 +124,50 @@ contains
     uvw(2) = 0
     uvw(3) = 0
 
-    ! first, large scale perturbation
-    eps = 0.05
+    ! first, large scale perturbation, poloidal (vertical churn) and toroidal (horizontal stir)
     kx = 3
-    kz = 4
+    kz = 5
     alpha = kx * 2*PI/llx
     beta = kz * 2*PI/llz
-    uvw(1) = uvw(1) + eps*beta * sin(alpha*x)*cos(beta*z)
-    uvw(2) = uvw(2) + eps * sin(alpha*x)*sin(beta*z)
-    uvw(3) = uvw(3) -eps*alpha * cos(alpha*x)*sin(beta*z)
+    eps = 0.1
+    uvw(1) = uvw(1) - eps*alpha*(5*y**4-6*y**2+1)/(alpha**2+beta**2)*sin(alpha*x+beta*z)
+    uvw(2) = uvw(2) + eps*(y**5-2*y**3+y)*cos(alpha*x+beta*z) 
+    uvw(3) = uvw(3) - eps*beta*(5*y**4-6*y**2+1)/(alpha**2+beta**2)*sin(alpha*x+beta*z)
+    eps = 0.05
+    uvw(1) = uvw(1) - eps*beta*(y**2-1)**2 * sin(alpha*x+beta*z+2)
+    uvw(3) = uvw(3) + eps*alpha*(y**2-1)**2 *sin(alpha*x+beta*z+2)
+
+    kx = 4
+    kz = -3
+    alpha = kx * 2*PI/llx
+    beta = kz * 2*PI/llz
+    eps = 0.1
+    uvw(1) = uvw(1) - eps*alpha*(y**2-1)*(5*y**2+4*y-1)/(alpha**2+beta**2)*sin(alpha*x+beta*z+3)
+    uvw(2) = uvw(2) + eps*(1+y)*(y**2-1)**2*cos(alpha*x+beta*z+3) 
+    uvw(3) = uvw(3) - eps*beta* (y**2-1)*(5*y**2+4*y-1)/(alpha**2+beta**2)*sin(alpha*x+beta*z+3)
+    eps = 0.05
+    uvw(1) = uvw(1) - eps*beta*(y**2-1)**2 * sin(alpha*x+beta*z+2)
+    uvw(3) = uvw(3) + eps*alpha*(y**2-1)**2 *sin(alpha*x+beta*z+2)
 
     ! second, small scale perturbation
-    eps = 0.005
     kx = 17
     kz = 13
     alpha = kx * 2*PI/llx
     beta = kz * 2*PI/llz
-    uvw(1) = uvw(1) + eps*beta * sin(alpha*x)*cos(beta*z)
-    uvw(2) = uvw(2) + eps * sin(alpha*x)*sin(beta*z)
-    uvw(3) = uvw(3) -eps*alpha * cos(alpha*x)*sin(beta*z)
+    eps = 0.05
+    uvw(1) = uvw(1) - eps*alpha*(5*y**4-6*y**2+1)/(alpha**2+beta**2)*sin(alpha*x+beta*z+1)
+    uvw(2) = uvw(2) + eps*(y**5-2*y**3+y)*cos(alpha*x+beta*z+1) 
+    uvw(3) = uvw(3) - eps*beta*(5*y**4-6*y**2+1)/(alpha**2+beta**2)*sin(alpha*x+beta*z+1)
 
-    ! finally, random perturbations only in y
-    eps1 = 0.001
-    ran = sin(-20*x*z+y**3*tan(x*z**2)+100*z*y-20*sin(x*y*z)**5)
-    uvw(2) = uvw(2) + eps1*ran
+    kx = 11
+    kz = -19
+    alpha = kx * 2*PI/llx
+    beta = kz * 2*PI/llz
+    uvw(1) = uvw(1) - eps*alpha*(5*y**4-6*y**2+1)/(alpha**2+beta**2)*sin(alpha*x+beta*z+1)
+    uvw(2) = uvw(2) + eps*(y**5-2*y**3+y)*cos(alpha*x+beta*z+1) 
+    uvw(3) = uvw(3) - eps*beta*(5*y**4-6*y**2+1)/(alpha**2+beta**2)*sin(alpha*x+beta*z+1)
 
   end function channel_ic
 
 end module user
+

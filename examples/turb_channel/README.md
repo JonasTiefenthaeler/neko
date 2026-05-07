@@ -1,5 +1,5 @@
 # Simple turbulent channel case at Re_tau=180 with 5832 elements and N=5 
-Simulation of a turbulent channel in a domain of size $(4\pi\delta,2\delta,4/3\pi\delta)$  where $\delta$ is the height of half then channel. The bulk Reynolds number is specified ($U_b=1$) with constant mass flux s.t. $Re_b=\delta U_b/\nu=2800$. The mesh is deformed and refined closer to the wall in turb_channel.f90 (the original box.nmsh is of size (4, 2, 1.5) and centered in (2, 0, 0.75)).
+Simulation of a turbulent channel in a domain of size $(4\pi\delta,2\delta,4/3\pi\delta)$  where $\delta$ is the height of half then channel. The bulk Reynolds number is specified ($U_b=1$) with constant mass flux s.t. $Re_b=\delta U_b/\nu=2800$. The mesh is deformed and refined closer to the wall in turb_channel.f90 (the original box_small.nmsh is of size (4, 2, 1.5) and centered in (2, 0, 0.75)).
 
 The channel starts with a slightly perturbed initial condition which becomes turbulent after around 10 time units. 
 
