@@ -68,8 +68,6 @@ contains
     ut = 0
     uz = 2.0*(1-r**2)
 
-    ! calculate velocity in polar coords
-
     ! add large scale perutbation
     eps = 0.1
     kz = 3
@@ -94,25 +92,6 @@ contains
     eps = 0.05
     uz = uz - eps*beta*(r**2-1)**2 * sin(alpha*z+beta*t+2)
     ut = ut + eps*alpha*r*(r**2-1)**2 *sin(alpha*z+beta*t+2)
-
-    
-    ! eps = 0.1
-    ! kz = 4
-    ! kt = -3
-    ! alpha = kz * 2*PI/llz
-    ! beta = kz * 2*PI/llt
-    ! uz = uz - eps*alpha*(r**2-1)*(5*r**2+4*r-1)/(alpha**2+beta**2)*sin(alpha*z+beta*t+3)
-    ! ur = ur + eps*(1+r)*(r**2-1)**2*cos(alpha*z+beta*t+3) 
-    ! ut = ut - eps*beta* (r**2-1)*(5*r**2+4*r-1)/(alpha**2+beta**2)*sin(alpha*z+beta*t+3)
-
-    ! kz = 4
-    ! kt = -3
-    ! alpha = kz * 2*pi/llz
-    ! beta = kt * 2 * pi /llt
-    ! uz = uz - eps*alpha*r*(6*r**5-8*r**3+2*r)/(alpha**2*r**2+beta**2)*sin(alpha*z+beta*t)
-    ! ur = ur + eps*(r**5-2*r**3+r)*cos(alpha*z+beta*t)*r
-    ! ut = ut - eps*beta*(6*r**5-8*r**3+2*r)/(alpha**2*r**2+beta**2)*sin(alpha*z+beta*t)
-
 
     ! add small scale perturbation
     eps = 0.05
